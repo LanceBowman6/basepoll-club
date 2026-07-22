@@ -41,3 +41,7 @@ Offchain attribution is hardcoded in `app/layout.tsx`:
 ```
 
 Onchain attribution is wired through the `dataSuffix` value from `lib/env.ts` and passed into the `writeContract` call in `app/page.tsx`.
+
+## Wallets
+
+The app exposes only OKX Wallet, MetaMask, and Coinbase Wallet connection choices.
