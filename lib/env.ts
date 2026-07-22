@@ -8,7 +8,7 @@ export const contractAddress = (
     : "0x7D54f6D4AB0E766b1b57B9f76E41494552Fa15C0"
 ) as `0x${string}`;
 
-export const builderCode = process.env.NEXT_PUBLIC_BUILDER_CODE ?? "";
+export const builderCode = process.env.NEXT_PUBLIC_BUILDER_CODE ?? "bc_hsl01888";
 
 export const baseAppId = process.env.NEXT_PUBLIC_BASE_APP_ID ?? "[这里填 base.dev Verify token]";
 

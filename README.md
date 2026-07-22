@@ -38,6 +38,7 @@ Offchain attribution is hardcoded in `app/layout.tsx`:
 
 ```html
 <meta name="base:app_id" content="6a607d42426d14cfbad576ad" />
+<meta name="base:builder_code" content="bc_hsl01888" />
 ```
 
 Onchain attribution is wired through the `dataSuffix` value from `lib/env.ts` and passed into the `writeContract` call in `app/page.tsx`.
