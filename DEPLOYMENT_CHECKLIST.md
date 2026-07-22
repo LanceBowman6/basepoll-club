@@ -15,3 +15,7 @@
 
 - TypeScript typecheck passes.
 - Production build passes.
+
+## Live URL
+
+Production deployments should use the asepoll-club Vercel project name.
