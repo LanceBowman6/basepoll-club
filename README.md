@@ -45,3 +45,7 @@ Onchain attribution is wired through the `dataSuffix` value from `lib/env.ts` an
 ## Wallets
 
 The app exposes only OKX Wallet, MetaMask, and Coinbase Wallet connection choices.
+
+## Referral Flow
+
+The app reads ?ref= from the URL and sends the validated address to the contract on first vote.
