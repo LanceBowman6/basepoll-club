@@ -9,9 +9,9 @@ type WalletChooserProps = {
 };
 
 const walletLabels = [
-  { ids: ["okx", "injected"], label: "OKX Wallet" },
-  { ids: ["metaMask", "injected"], label: "MetaMask" },
-  { ids: ["coinbaseWalletSDK", "coinbaseWallet"], label: "Coinbase Wallet" }
+  { ids: ["okx"], installUrl: "https://www.okx.com/web3", label: "OKX Wallet" },
+  { ids: ["metaMask"], installUrl: "https://metamask.io/download/", label: "MetaMask" },
+  { ids: ["coinbaseWalletSDK", "coinbaseWallet"], installUrl: "https://www.coinbase.com/wallet", label: "Coinbase Wallet" }
 ];
 
 export function WalletChooser({ open, onClose }: WalletChooserProps) {
@@ -27,6 +27,10 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
     ...wallet,
     connector: connectors.find((connector) => wallet.ids.includes(connector.id))
   }));
+
+  const openInstall = (url: string) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/70 p-4 backdrop-blur-sm sm:items-center sm:justify-center">
@@ -51,9 +55,14 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
             <button
               key={wallet.label}
               type="button"
-              disabled={!wallet.connector || isPending}
+              disabled={isPending}
               onClick={() => {
-                if (wallet.connector) connect({ connector: wallet.connector });
+                if (wallet.connector) {
+                  connect({ connector: wallet.connector });
+                  return;
+                }
+
+                openInstall(wallet.installUrl);
               }}
               className="flex h-14 items-center justify-between rounded-md border border-line bg-white/[0.03] px-4 text-left text-base font-semibold text-white transition hover:border-baseblue hover:bg-baseblue/10 disabled:opacity-45"
             >
@@ -63,7 +72,7 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
               </span>
               <span className="text-xs font-medium text-white/45">
                 {!wallet.connector
-                  ? "Unavailable"
+                  ? "Install"
                   : isPending && variables?.connector === wallet.connector
                     ? "Opening"
                     : "Select"}
@@ -71,7 +80,13 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
             </button>
           ))}
         </div>
-        {error ? <p className="mt-3 text-sm text-coral">{error.message}</p> : null}
+        {error ? (
+          <p className="mt-3 text-sm text-coral">
+            {error.message.includes("Provider not found")
+              ? "Wallet provider not found in this browser. Install or enable that wallet, then try again."
+              : error.message}
+          </p>
+        ) : null}
       </div>
     </div>
   );
