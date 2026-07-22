@@ -10,3 +10,8 @@
 - Confirm referral address is passed to the contract on first vote.
 - Confirm transaction input data ends with the configured ERC-8021 `dataSuffix`.
 - Confirm Vercel Deployment Protection is disabled.
+
+## Verified Locally
+
+- TypeScript typecheck passes.
+- Production build passes.
