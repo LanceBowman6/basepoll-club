@@ -83,9 +83,10 @@ function BasePollApp() {
   }, [receiptQuery.isSuccess, pollQuery, profileQuery, votedQuery]);
 
   const pollData = pollQuery.data;
-  const title = pollData?.[0] ?? "Community pulse";
-  const options = pollData?.[1] ?? ["Ship more Mini Apps", "Grow referrals", "Reward voters"];
-  const votes = pollData?.[2] ?? [0n, 0n, 0n];
+  const hasActivePoll = Boolean(pollData && pollData[1].length > 0);
+  const title = pollData?.[0] ?? "Poll not initialized";
+  const options = pollData?.[1] ?? [];
+  const votes = pollData?.[2] ?? [];
   const ended = pollData?.[4] ?? false;
   const totalVotes = pollData?.[5] ?? 0n;
   const hasVoted = votedQuery.data ?? false;
@@ -104,7 +105,7 @@ function BasePollApp() {
         ? "Select an Option"
         : "Submit Vote";
 
-  const canSubmit = isConnected && selectedOption !== null && !hasVoted && hasContractAddress && !ended;
+  const canSubmit = isConnected && selectedOption !== null && !hasVoted && hasContractAddress && hasActivePoll && !ended;
 
   const handlePrimary = () => {
     if (!isConnected) {
@@ -169,6 +170,12 @@ function BasePollApp() {
             </div>
           ) : null}
 
+          {hasContractAddress && pollQuery.isError ? (
+            <div className="mb-4 rounded-md border border-coral/40 bg-coral/10 p-3 text-sm text-coral">
+              No poll exists on this contract yet. The owner must call createPoll before users can vote.
+            </div>
+          ) : null}
+
           <div className="grid gap-3">
             {options.map((option, index) => {
               const optionVotes = votes[index] ?? 0n;
@@ -201,6 +208,11 @@ function BasePollApp() {
                 </button>
               );
             })}
+            {options.length === 0 ? (
+              <div className="rounded-md border border-line bg-white/[0.025] p-4 text-sm text-white/55">
+                Waiting for the first poll to be created.
+              </div>
+            ) : null}
           </div>
 
           <button

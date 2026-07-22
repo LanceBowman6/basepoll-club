@@ -2,27 +2,31 @@
 
 import { Wallet, X } from "lucide-react";
 import { useConnect } from "wagmi";
-import { coinbaseConnector, metaMaskConnector, okxConnector } from "@/lib/wagmi";
 
 type WalletChooserProps = {
   open: boolean;
   onClose: () => void;
 };
 
-const walletOptions = [
-  { id: "okx", label: "OKX Wallet", connector: okxConnector },
-  { id: "metaMask", label: "MetaMask", connector: metaMaskConnector },
-  { id: "coinbaseWalletSDK", label: "Coinbase Wallet", connector: coinbaseConnector }
+const walletLabels = [
+  { ids: ["okx", "injected"], label: "OKX Wallet" },
+  { ids: ["metaMask", "injected"], label: "MetaMask" },
+  { ids: ["coinbaseWalletSDK", "coinbaseWallet"], label: "Coinbase Wallet" }
 ];
 
 export function WalletChooser({ open, onClose }: WalletChooserProps) {
-  const { connect, isPending, variables } = useConnect({
+  const { connect, connectors, error, isPending, variables } = useConnect({
     mutation: {
       onSuccess: onClose
     }
   });
 
   if (!open) return null;
+
+  const wallets = walletLabels.map((wallet) => ({
+    ...wallet,
+    connector: connectors.find((connector) => wallet.ids.includes(connector.id))
+  }));
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/70 p-4 backdrop-blur-sm sm:items-center sm:justify-center">
@@ -43,23 +47,31 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
         </div>
 
         <div className="grid gap-3">
-          {walletOptions.map((wallet) => (
+          {wallets.map((wallet) => (
             <button
               key={wallet.label}
               type="button"
-              onClick={() => connect({ connector: wallet.connector })}
-              className="flex h-14 items-center justify-between rounded-md border border-line bg-white/[0.03] px-4 text-left text-base font-semibold text-white transition hover:border-baseblue hover:bg-baseblue/10"
+              disabled={!wallet.connector || isPending}
+              onClick={() => {
+                if (wallet.connector) connect({ connector: wallet.connector });
+              }}
+              className="flex h-14 items-center justify-between rounded-md border border-line bg-white/[0.03] px-4 text-left text-base font-semibold text-white transition hover:border-baseblue hover:bg-baseblue/10 disabled:opacity-45"
             >
               <span className="flex items-center gap-3">
                 <Wallet size={18} className="text-mint" />
                 {wallet.label}
               </span>
               <span className="text-xs font-medium text-white/45">
-                {isPending && variables?.connector === wallet.connector ? "Opening" : "Select"}
+                {!wallet.connector
+                  ? "Unavailable"
+                  : isPending && variables?.connector === wallet.connector
+                    ? "Opening"
+                    : "Select"}
               </span>
             </button>
           ))}
         </div>
+        {error ? <p className="mt-3 text-sm text-coral">{error.message}</p> : null}
       </div>
     </div>
   );
