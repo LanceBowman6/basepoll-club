@@ -84,9 +84,12 @@ export function WalletChooser({ open, onClose }: WalletChooserProps) {
           <p className="mt-3 text-sm text-coral">
             {error.message.includes("Provider not found")
               ? "Wallet provider not found in this browser. Install or enable that wallet, then try again."
-              : error.message}
+            : error.message}
           </p>
         ) : null}
+        <p className="mt-3 text-xs text-white/35">
+          Detected: {connectors.map((connector) => connector.id).join(", ") || "none"}
+        </p>
       </div>
     </div>
   );

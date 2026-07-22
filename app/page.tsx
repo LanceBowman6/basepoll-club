@@ -7,6 +7,7 @@ import {
   useAccount,
   useDisconnect,
   useReadContract,
+  useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract
 } from "wagmi";
@@ -16,6 +17,9 @@ import { Providers } from "./providers";
 import { WalletChooser } from "@/components/WalletChooser";
 
 const POLL_ID = 0n;
+const BASE_CHAIN_ID = 8453;
+const DEFAULT_POLL_TITLE = "What should BasePoll Club focus on next?";
+const DEFAULT_POLL_OPTIONS = ["Better rewards", "More polls", "Referral contests"];
 
 function shortAddress(address?: `0x${string}`) {
   if (!address) return "Not connected";
@@ -30,6 +34,7 @@ function percent(votes: bigint, totalVotes: bigint) {
 function BasePollApp() {
   const { address, isConnected, chainId } = useAccount();
   const { disconnect } = useDisconnect();
+  const { switchChain } = useSwitchChain();
   const [walletOpen, setWalletOpen] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"vote" | "results" | "invite">("vote");
@@ -46,6 +51,15 @@ function BasePollApp() {
     abi: basePollClubAbi,
     functionName: "getPollSummary",
     args: [POLL_ID],
+    query: {
+      enabled: hasContractAddress
+    }
+  });
+
+  const ownerQuery = useReadContract({
+    address: contractAddress,
+    abi: basePollClubAbi,
+    functionName: "owner",
     query: {
       enabled: hasContractAddress
     }
@@ -77,21 +91,25 @@ function BasePollApp() {
   useEffect(() => {
     if (receiptQuery.isSuccess) {
       pollQuery.refetch();
+      ownerQuery.refetch();
       votedQuery.refetch();
       profileQuery.refetch();
     }
-  }, [receiptQuery.isSuccess, pollQuery, profileQuery, votedQuery]);
+  }, [receiptQuery.isSuccess, ownerQuery, pollQuery, profileQuery, votedQuery]);
 
   const pollData = pollQuery.data;
   const hasActivePoll = Boolean(pollData && pollData[1].length > 0);
   const title = pollData?.[0] ?? "Poll not initialized";
   const options = pollData?.[1] ?? [];
   const votes = pollData?.[2] ?? [];
+  const displayOptions = hasActivePoll ? options : DEFAULT_POLL_OPTIONS;
   const ended = pollData?.[4] ?? false;
   const totalVotes = pollData?.[5] ?? 0n;
   const hasVoted = votedQuery.data ?? false;
   const points = profileQuery.data?.[1] ?? 0n;
   const savedReferrer = profileQuery.data?.[2] ?? zeroAddress;
+  const isBaseChain = chainId === BASE_CHAIN_ID;
+  const isOwner = Boolean(address && ownerQuery.data && address.toLowerCase() === ownerQuery.data.toLowerCase());
   const inviteLink =
     typeof window === "undefined" || !address
       ? "Connect to generate your link"
@@ -99,17 +117,41 @@ function BasePollApp() {
 
   const primaryLabel = !isConnected
     ? "Connect Wallet"
+    : !isBaseChain
+      ? "Switch to Base"
+      : !hasActivePoll && isOwner
+        ? "Initialize Poll"
+        : !hasActivePoll
+          ? "Poll Not Ready"
     : hasVoted
       ? "Voted"
       : selectedOption === null
         ? "Select an Option"
         : "Submit Vote";
 
-  const canSubmit = isConnected && selectedOption !== null && !hasVoted && hasContractAddress && hasActivePoll && !ended;
+  const canInitializePoll = isConnected && isBaseChain && isOwner && !hasActivePoll && hasContractAddress;
+  const canSubmit =
+    isConnected && isBaseChain && selectedOption !== null && !hasVoted && hasContractAddress && hasActivePoll && !ended;
 
   const handlePrimary = () => {
     if (!isConnected) {
       setWalletOpen(true);
+      return;
+    }
+
+    if (!isBaseChain) {
+      switchChain({ chainId: BASE_CHAIN_ID });
+      return;
+    }
+
+    if (canInitializePoll) {
+      writeContract({
+        address: contractAddress,
+        abi: basePollClubAbi,
+        functionName: "createPoll",
+        args: [DEFAULT_POLL_TITLE, DEFAULT_POLL_OPTIONS],
+        dataSuffix
+      });
       return;
     }
 
@@ -172,12 +214,12 @@ function BasePollApp() {
 
           {hasContractAddress && pollQuery.isError ? (
             <div className="mb-4 rounded-md border border-coral/40 bg-coral/10 p-3 text-sm text-coral">
-              No poll exists on this contract yet. The owner must call createPoll before users can vote.
+              No poll exists on this contract yet. Connect the owner wallet to initialize the first poll.
             </div>
           ) : null}
 
           <div className="grid gap-3">
-            {options.map((option, index) => {
+            {displayOptions.map((option, index) => {
               const optionVotes = votes[index] ?? 0n;
               const share = percent(optionVotes, totalVotes);
               const selected = selectedOption === index;
@@ -186,13 +228,13 @@ function BasePollApp() {
                 <button
                   key={`${option}-${index}`}
                   type="button"
-                  disabled={!isConnected || hasVoted || ended}
+                  disabled={!isConnected || !hasActivePoll || hasVoted || ended}
                   onClick={() => setSelectedOption(index)}
                   className={`relative min-h-[72px] overflow-hidden rounded-md border p-4 text-left transition ${
                     selected
                       ? "border-baseblue bg-baseblue/15"
                       : "border-line bg-white/[0.025] hover:border-white/25"
-                  } ${!isConnected || hasVoted || ended ? "opacity-80" : ""}`}
+                  } ${!isConnected || !hasActivePoll || hasVoted || ended ? "opacity-80" : ""}`}
                 >
                   <div
                     className="absolute inset-y-0 left-0 bg-baseblue/20 transition-all"
@@ -208,16 +250,13 @@ function BasePollApp() {
                 </button>
               );
             })}
-            {options.length === 0 ? (
-              <div className="rounded-md border border-line bg-white/[0.025] p-4 text-sm text-white/55">
-                Waiting for the first poll to be created.
-              </div>
-            ) : null}
           </div>
 
           <button
             type="button"
-            disabled={(isConnected && !canSubmit) || isSubmitting || receiptQuery.isLoading}
+            disabled={
+              (isConnected && isBaseChain && !canSubmit && !canInitializePoll) || isSubmitting || receiptQuery.isLoading
+            }
             onClick={handlePrimary}
             className="mt-5 h-14 w-full rounded-md bg-baseblue text-base font-semibold text-white transition hover:bg-[#1a66ff] disabled:bg-white/10 disabled:text-white/45"
           >

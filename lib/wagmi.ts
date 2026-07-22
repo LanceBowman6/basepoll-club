@@ -10,13 +10,24 @@ type WalletProvider = EIP1193Provider & {
   isOkxWallet?: boolean;
   isOKExWallet?: boolean;
   isCoinbaseWallet?: boolean;
+  isOKXWallet?: boolean;
+  isOkx?: boolean;
+  isOKEx?: boolean;
+  rdns?: string;
   providers?: WalletProvider[];
 };
 
 type InjectedTarget = NonNullable<InjectedParameters["target"]>;
 
 const isOkxProvider = (provider: WalletProvider | undefined) =>
-  Boolean(provider?.isOkxWallet || provider?.isOKExWallet);
+  Boolean(
+    provider?.isOkxWallet ||
+      provider?.isOKExWallet ||
+      provider?.isOKXWallet ||
+      provider?.isOkx ||
+      provider?.isOKEx ||
+      provider?.rdns?.toLowerCase().includes("okx")
+  );
 
 const isMetaMaskProvider = (provider: WalletProvider | undefined) =>
   Boolean(provider?.isMetaMask && !provider?.isCoinbaseWallet && !isOkxProvider(provider));
@@ -26,8 +37,16 @@ const okxTarget = (() => {
       id: "okx",
       name: "OKX Wallet",
       provider(window) {
-        const ethereum = window?.ethereum as WalletProvider | undefined;
-        return ethereum?.providers?.find(isOkxProvider) ?? (isOkxProvider(ethereum) ? ethereum : undefined);
+        const walletWindow = window as
+          | (Window & { ethereum?: WalletProvider; okxwallet?: WalletProvider; okxWallet?: WalletProvider })
+          | undefined;
+        const ethereum = walletWindow?.ethereum as WalletProvider | undefined;
+        return (
+          walletWindow?.okxwallet ??
+          walletWindow?.okxWallet ??
+          ethereum?.providers?.find(isOkxProvider) ??
+          (isOkxProvider(ethereum) ? ethereum : undefined)
+        );
       }
     };
 }) as InjectedTarget;
@@ -48,8 +67,7 @@ export const okxConnector = injected({ target: okxTarget });
 export const metaMaskConnector = injected({ target: metaMaskTarget });
 
 export const coinbaseConnector = coinbaseWallet({
-  appName: "BasePoll Club",
-  preference: "eoaOnly"
+  appName: "BasePoll Club"
 });
 
 export const wagmiConfig = createConfig({
